@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import com.example.data.model.DictionaryEntry
 import com.example.data.model.DictionaryStats
 import com.example.data.model.PosFilter
+import com.example.data.model.RichFilter
 import java.io.File
 import java.io.FileOutputStream
 import java.text.Normalizer
@@ -23,7 +24,8 @@ class LexiconSqliteHelper(private val context: Context) {
 
   companion object {
     private const val ASSET_DB_NAME = "lexiglass_dict.db"
-    private const val MIN_VALID_DB_BYTES = 1_000_000L
+    private const val LOCAL_DB_NAME = "lexiglass_dict_v2.db"
+    private const val MIN_VALID_DB_BYTES = 2_000_000L
     private val COMBINING_DIACRITICS = "\\p{InCombiningDiacriticalMarks}+".toRegex()
   }
 
@@ -32,10 +34,10 @@ class LexiconSqliteHelper(private val context: Context) {
     return mutex.withLock {
       db?.let { if (it.isOpen) return it }
       withContext(Dispatchers.IO) {
-        val targetFile = context.getDatabasePath(ASSET_DB_NAME)
+        val targetFile = context.getDatabasePath(LOCAL_DB_NAME)
         targetFile.parentFile?.mkdirs()
         if (!targetFile.exists() || targetFile.length() < MIN_VALID_DB_BYTES) {
-          val tempFile = File(targetFile.parentFile, "$ASSET_DB_NAME.tmp")
+          val tempFile = File(targetFile.parentFile, "$LOCAL_DB_NAME.tmp")
           context.assets.open(ASSET_DB_NAME).use { input ->
             FileOutputStream(tempFile).use { output -> input.copyTo(output, bufferSize = 32 * 1024) }
           }
@@ -67,17 +69,31 @@ class LexiconSqliteHelper(private val context: Context) {
       var total = 0
       var fr = 0
       var en = 0
-      database.rawQuery("SELECT lang, COUNT(*) FROM entries GROUP BY lang", null).use { c ->
-        while (c.moveToNext()) {
-          val lang = c.getString(0)
-          val count = c.getInt(1)
-          total += count
-          if (lang == "fr") fr = count else if (lang == "en") en = count
+      var syn = 0
+      var ant = 0
+      database
+        .rawQuery(
+          "SELECT lang, COUNT(*), SUM(CASE WHEN synonyms != '' THEN 1 ELSE 0 END), SUM(CASE WHEN antonyms != '' THEN 1 ELSE 0 END) FROM entries GROUP BY lang",
+          null,
+        )
+        .use { c ->
+          while (c.moveToNext()) {
+            val lang = c.getString(0)
+            val count = c.getInt(1)
+            syn += c.getInt(2)
+            ant += c.getInt(3)
+            total += count
+            if (lang == "fr") fr = count else if (lang == "en") en = count
+          }
         }
-      }
-      DictionaryStats(totalEntries = total, frenchEntries = fr, englishEntries = en).also {
-        cachedStats = it
-      }
+      DictionaryStats(
+          totalEntries = total,
+          frenchEntries = fr,
+          englishEntries = en,
+          synonymEntries = syn,
+          antonymEntries = ant,
+        )
+        .also { cachedStats = it }
     }
 
   suspend fun lookupExactOrStemmed(word: String, lang: String): List<DictionaryEntry> =
@@ -87,11 +103,9 @@ class LexiconSqliteHelper(private val context: Context) {
       val database = ensureDb()
       val norm = normalize(clean)
 
-      // 1. Exact accent-preserved or normalized match
       val exact = queryExact(database, norm, lang)
       if (exact.isNotEmpty()) return@withContext exact
 
-      // 2. Try morphological stem candidates
       for (stem in generateStemCandidates(norm, lang)) {
         val matched = queryExact(database, stem, lang)
         if (matched.isNotEmpty()) return@withContext matched
@@ -108,7 +122,7 @@ class LexiconSqliteHelper(private val context: Context) {
     val results = mutableListOf<DictionaryEntry>()
     val sql =
       """
-      SELECT id, lang, word, pos, phonetic, translations, examples
+      SELECT id, lang, word, pos, phonetic, translations, examples, synonyms, antonyms
       FROM entries
       WHERE lang = ? AND word_norm = ?
       ORDER BY CASE WHEN phonetic != '' THEN 0 ELSE 1 END, length(word) ASC
@@ -127,6 +141,7 @@ class LexiconSqliteHelper(private val context: Context) {
     query: String,
     lang: String?,
     posFilter: PosFilter,
+    richFilter: RichFilter = RichFilter.ALL,
     limit: Int = 80,
     offset: Int = 0,
   ): List<DictionaryEntry> =
@@ -134,6 +149,7 @@ class LexiconSqliteHelper(private val context: Context) {
       val database = ensureDb()
       val cleanNorm = normalize(query)
       val posCondition = posSqlCondition(posFilter)
+      val richCondition = richSqlCondition(richFilter)
       val args = mutableListOf<String>()
       val results = mutableListOf<DictionaryEntry>()
 
@@ -144,14 +160,23 @@ class LexiconSqliteHelper(private val context: Context) {
           args.add(lang)
         }
         if (posCondition != null) whereParts.add(posCondition)
+        if (richCondition != null) whereParts.add(richCondition)
         val whereClause =
           if (whereParts.isEmpty()) "" else "WHERE " + whereParts.joinToString(" AND ")
         val sql =
           """
-          SELECT id, lang, word, pos, phonetic, translations, examples
+          SELECT id, lang, word, pos, phonetic, translations, examples, synonyms, antonyms
           FROM entries
           $whereClause
-          ORDER BY CASE WHEN examples != '' THEN 0 WHEN phonetic != '' THEN 1 ELSE 2 END, word_norm ASC
+          ORDER BY
+            CASE
+              WHEN examples != '' AND antonyms != '' THEN 0
+              WHEN antonyms != '' THEN 1
+              WHEN phonetic != '' AND synonyms != '' THEN 2
+              WHEN synonyms != '' THEN 3
+              ELSE 4
+            END,
+            word_norm ASC
           LIMIT ? OFFSET ?
           """
             .trimIndent()
@@ -171,18 +196,16 @@ class LexiconSqliteHelper(private val context: Context) {
         whereParts.add("lang = ?")
         args.add(lang)
       }
-      if (posCondition != null) {
-        whereParts.add(posCondition)
-      }
+      if (posCondition != null) whereParts.add(posCondition)
+      if (richCondition != null) whereParts.add(richCondition)
       whereParts.add("(word_norm LIKE ? ESCAPE '\\' OR trans_norm LIKE ? ESCAPE '\\')")
       args.add(escapedPrefix)
       args.add(escapedContains)
 
-      // Order exact word first, then prefix word, then prefix translation, then contains
       val orderArgs = arrayOf(cleanNorm, escapedPrefix, escapedPrefix)
       val sql =
         """
-        SELECT id, lang, word, pos, phonetic, translations, examples
+        SELECT id, lang, word, pos, phonetic, translations, examples, synonyms, antonyms
         FROM entries
         WHERE ${whereParts.joinToString(" AND ")}
         ORDER BY
@@ -203,7 +226,6 @@ class LexiconSqliteHelper(private val context: Context) {
         while (c.moveToNext()) results.add(c.toEntry())
       }
 
-      // If prefix + translation search yielded few results and query >= 3 chars, broaden to word substring
       if (results.size < 12 && cleanNorm.length >= 3) {
         val seenIds = results.mapTo(HashSet()) { it.id }
         val broadArgs = mutableListOf<String>()
@@ -213,13 +235,15 @@ class LexiconSqliteHelper(private val context: Context) {
           broadArgs.add(lang)
         }
         if (posCondition != null) broadWhere.add(posCondition)
-        broadWhere.add("word_norm LIKE ? ESCAPE '\\'")
+        if (richCondition != null) broadWhere.add(richCondition)
+        broadWhere.add("(word_norm LIKE ? ESCAPE '\\' OR synonyms LIKE ? ESCAPE '\\')")
+        broadArgs.add(escapedContains)
         broadArgs.add(escapedContains)
         broadArgs.add((limit - results.size).coerceAtLeast(1).toString())
 
         val broadSql =
           """
-          SELECT id, lang, word, pos, phonetic, translations, examples
+          SELECT id, lang, word, pos, phonetic, translations, examples, synonyms, antonyms
           FROM entries
           WHERE ${broadWhere.joinToString(" AND ")}
           ORDER BY length(word_norm) ASC, word_norm ASC
@@ -242,7 +266,8 @@ class LexiconSqliteHelper(private val context: Context) {
       val database = ensureDb()
       val cal = Calendar.getInstance()
       val daySeed = cal.get(Calendar.YEAR) * 366 + cal.get(Calendar.DAY_OF_YEAR)
-      val countSql = "SELECT COUNT(*) FROM entries WHERE phonetic != '' AND pos != ''"
+      val countSql =
+        "SELECT COUNT(*) FROM entries WHERE phonetic != '' AND pos != '' AND synonyms != ''"
       var poolCount = 0
       database.rawQuery(countSql, null).use { c ->
         if (c.moveToFirst()) poolCount = c.getInt(0)
@@ -251,9 +276,9 @@ class LexiconSqliteHelper(private val context: Context) {
       val offset = daySeed % poolCount
       val sql =
         """
-        SELECT id, lang, word, pos, phonetic, translations, examples
+        SELECT id, lang, word, pos, phonetic, translations, examples, synonyms, antonyms
         FROM entries
-        WHERE phonetic != '' AND pos != ''
+        WHERE phonetic != '' AND pos != '' AND synonyms != ''
         LIMIT 1 OFFSET ?
         """
           .trimIndent()
@@ -273,6 +298,13 @@ class LexiconSqliteHelper(private val context: Context) {
         "(pos != '' AND pos NOT LIKE 'n.%' AND pos NOT LIKE 'v.%' AND pos NOT LIKE 'adj%' AND pos NOT LIKE 'adv%')"
     }
 
+  private fun richSqlCondition(filter: RichFilter): String? =
+    when (filter) {
+      RichFilter.ALL -> null
+      RichFilter.HAS_SYNONYMS -> "synonyms != ''"
+      RichFilter.HAS_ANTONYMS -> "antonyms != ''"
+    }
+
   private fun escapeLike(s: String): String =
     s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
@@ -280,23 +312,14 @@ class LexiconSqliteHelper(private val context: Context) {
     if (norm.length < 3) return emptyList()
     val candidates = LinkedHashSet<String>()
     if (lang == "fr") {
-      if (norm.endsWith("aux") && norm.length > 4) {
-        candidates.add(norm.dropLast(3) + "al")
-      }
-      if (norm.endsWith("eaux") && norm.length > 5) {
-        candidates.add(norm.dropLast(1))
-      }
-      if (norm.endsWith("s") || norm.endsWith("x")) {
-        candidates.add(norm.dropLast(1))
-      }
+      if (norm.endsWith("aux") && norm.length > 4) candidates.add(norm.dropLast(3) + "al")
+      if (norm.endsWith("eaux") && norm.length > 5) candidates.add(norm.dropLast(1))
+      if (norm.endsWith("s") || norm.endsWith("x")) candidates.add(norm.dropLast(1))
       if (norm.endsWith("es") && norm.length > 3) {
         candidates.add(norm.dropLast(2))
         candidates.add(norm.dropLast(1))
       }
-      if (norm.endsWith("e") && norm.length > 3) {
-        candidates.add(norm.dropLast(1))
-      }
-      // Common French verb endings -> -er / -ir / -re
+      if (norm.endsWith("e") && norm.length > 3) candidates.add(norm.dropLast(1))
       val verbSuffixes =
         listOf("ons", "ez", "ent", "ais", "ait", "aient", "erai", "eras", "era", "ant")
       for (suf in verbSuffixes) {
@@ -309,19 +332,13 @@ class LexiconSqliteHelper(private val context: Context) {
         }
       }
     } else {
-      if (norm.endsWith("ies") && norm.length > 4) {
-        candidates.add(norm.dropLast(3) + "y")
-      }
-      if (norm.endsWith("ied") && norm.length > 4) {
-        candidates.add(norm.dropLast(3) + "y")
-      }
+      if (norm.endsWith("ies") && norm.length > 4) candidates.add(norm.dropLast(3) + "y")
+      if (norm.endsWith("ied") && norm.length > 4) candidates.add(norm.dropLast(3) + "y")
       if (norm.endsWith("es") && norm.length > 3) {
         candidates.add(norm.dropLast(2))
         candidates.add(norm.dropLast(1))
       }
-      if (norm.endsWith("s") && norm.length > 3) {
-        candidates.add(norm.dropLast(1))
-      }
+      if (norm.endsWith("s") && norm.length > 3) candidates.add(norm.dropLast(1))
       if (norm.endsWith("ed") && norm.length > 4) {
         candidates.add(norm.dropLast(2))
         candidates.add(norm.dropLast(1))
@@ -334,9 +351,7 @@ class LexiconSqliteHelper(private val context: Context) {
           candidates.add(base.dropLast(1))
         }
       }
-      if (norm.endsWith("ly") && norm.length > 4) {
-        candidates.add(norm.dropLast(2))
-      }
+      if (norm.endsWith("ly") && norm.length > 4) candidates.add(norm.dropLast(2))
     }
     return candidates.toList()
   }
@@ -350,5 +365,7 @@ class LexiconSqliteHelper(private val context: Context) {
       phonetic = getString(4),
       translations = getString(5),
       examples = getString(6),
+      synonyms = getString(7),
+      antonyms = getString(8),
     )
 }

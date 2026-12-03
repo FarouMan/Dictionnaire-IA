@@ -37,6 +37,12 @@ enum class PosFilter(val label: String) {
   OTHER("Autres"),
 }
 
+enum class RichFilter(val label: String) {
+  ALL("Tous"),
+  HAS_SYNONYMS("Synonymes"),
+  HAS_ANTONYMS("Antonymes"),
+}
+
 enum class DictLangFilter(val label: String, val code: String?) {
   ALL("FR + EN", null),
   FR("Français", "fr"),
@@ -51,12 +57,20 @@ data class DictionaryEntry(
   val phonetic: String,
   val translations: String,
   val examples: String,
+  val synonyms: String = "",
+  val antonyms: String = "",
 ) {
   val translationList: List<String>
     get() = translations.split(" · ").map { it.trim() }.filter { it.isNotEmpty() }
 
   val exampleList: List<String>
     get() = examples.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+
+  val synonymList: List<String>
+    get() = synonyms.split(" · ").map { it.trim() }.filter { it.isNotEmpty() }
+
+  val antonymList: List<String>
+    get() = antonyms.split(" · ").map { it.trim() }.filter { it.isNotEmpty() }
 
   val favoriteKey: String
     get() = "$lang:${word.lowercase()}"
@@ -66,6 +80,8 @@ data class DictionaryStats(
   val totalEntries: Int = 33045,
   val frenchEntries: Int = 16237,
   val englishEntries: Int = 16808,
+  val synonymEntries: Int = 26956,
+  val antonymEntries: Int = 4880,
 )
 
 enum class TranslationMode {

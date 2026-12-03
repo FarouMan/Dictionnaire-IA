@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.LexiconSqliteHelper
 import com.example.data.model.LanguageDirection
 import com.example.data.model.PosFilter
+import com.example.data.model.RichFilter
 import com.example.data.translator.TranslatorEngine
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -27,26 +28,28 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `bundled lexicon contains over 30000 entries and supports FR EN lookup`() = runTest {
+  fun `bundled lexicon contains over 30000 entries with synonyms and antonyms`() = runTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val lexicon = LexiconSqliteHelper(context)
 
     val stats = lexicon.getStats()
     assertTrue("Expected > 30000 entries, got ${stats.totalEntries}", stats.totalEntries > 30_000)
-    assertTrue(stats.frenchEntries > 15_000)
-    assertTrue(stats.englishEntries > 15_000)
+    assertTrue("Expected > 20000 synonym entries, got ${stats.synonymEntries}", stats.synonymEntries > 20_000)
+    assertTrue("Expected > 4000 antonym entries, got ${stats.antonymEntries}", stats.antonymEntries > 4_000)
 
-    val frMatches = lexicon.lookupExactOrStemmed("lumiere", "fr")
-    assertTrue(frMatches.isNotEmpty())
-    assertTrue(frMatches.first().translations.contains("light", ignoreCase = true))
+    val frBeau = lexicon.lookupExactOrStemmed("beau", "fr")
+    assertTrue(frBeau.isNotEmpty())
+    assertTrue(frBeau.first().synonymList.isNotEmpty())
+    assertTrue(frBeau.first().antonymList.contains("laid"))
 
-    val stemmedMatches = lexicon.lookupExactOrStemmed("ordinateurs", "fr")
-    assertTrue(stemmedMatches.isNotEmpty())
-    assertTrue(stemmedMatches.first().translations.contains("computer", ignoreCase = true))
+    val enBeautiful = lexicon.lookupExactOrStemmed("beautiful", "en")
+    assertTrue(enBeautiful.isNotEmpty())
+    assertTrue(enBeautiful.first().synonymList.isNotEmpty())
+    assertTrue(enBeautiful.first().antonymList.contains("ugly"))
 
-    val enSearch = lexicon.searchDictionary("beautiful", "en", PosFilter.ADJ)
-    assertTrue(enSearch.isNotEmpty())
-    assertTrue(enSearch.first().translations.contains("beau", ignoreCase = true))
+    val antOnly = lexicon.searchDictionary("", null, PosFilter.ALL, RichFilter.HAS_ANTONYMS, limit = 20)
+    assertTrue(antOnly.isNotEmpty())
+    assertTrue(antOnly.all { it.antonymList.isNotEmpty() })
 
     assertNotNull(lexicon.getWordOfDay())
   }

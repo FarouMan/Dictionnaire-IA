@@ -4,9 +4,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,14 +19,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,8 +41,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,13 +56,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.DictionaryEntry
@@ -77,11 +76,12 @@ import com.example.ui.components.LangBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassPill
 import com.example.ui.components.PosBadge
-import com.example.ui.theme.AmberGold
-import com.example.ui.theme.ArcticCyan
-import com.example.ui.theme.FrostMint
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalGlassTokens
+import com.example.ui.theme.SoftTagCoral
+import com.example.ui.theme.SoftTagCoralDark
+import com.example.ui.theme.SoftTagSage
+import com.example.ui.theme.SoftTagSageDark
 
 private data class QuickPhrase(
   val text: String,
@@ -92,7 +92,7 @@ private val QUICK_PHRASES =
   listOf(
     QuickPhrase("bonjour", LanguageDirection.FR_TO_EN),
     QuickPhrase("lumière", LanguageDirection.FR_TO_EN),
-    QuickPhrase("comprendre", LanguageDirection.FR_TO_EN),
+    QuickPhrase("beau", LanguageDirection.FR_TO_EN),
     QuickPhrase("beautiful", LanguageDirection.EN_TO_FR),
     QuickPhrase("Comment allez-vous aujourd'hui ?", LanguageDirection.FR_TO_EN),
     QuickPhrase("Learning languages opens new horizons", LanguageDirection.EN_TO_FR),
@@ -136,59 +136,7 @@ fun TranslatorScreen(
         .padding(bottom = 116.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
-    // Language Switcher Bar
-    LiquidGlassCard(
-      elevated = true,
-      shape = CircleShape,
-      contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-      modifier = Modifier.fillMaxWidth(),
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Text(
-          text = uiState.direction.sourceLabel,
-          style = MaterialTheme.typography.titleMedium,
-          color = MaterialTheme.colorScheme.onSurface,
-          textAlign = TextAlign.Center,
-          modifier = Modifier.weight(1f),
-        )
-
-        Box(
-          modifier =
-            Modifier.minimumInteractiveComponentSize()
-              .size(44.dp)
-              .clip(CircleShape)
-              .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
-              .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f), CircleShape)
-              .clickable {
-                swapRotationTarget += 180f
-                onSwapLanguages()
-              }
-              .testTag("swap_languages_button"),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.SwapHoriz,
-            contentDescription = "Inverser les langues",
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.graphicsLayer { rotationZ = swapRotation },
-          )
-        }
-
-        Text(
-          text = uiState.direction.targetLabel,
-          style = MaterialTheme.typography.titleMedium,
-          color = MaterialTheme.colorScheme.primary,
-          textAlign = TextAlign.Center,
-          modifier = Modifier.weight(1f),
-        )
-      }
-    }
-
-    // Engine Status Strip (33k Lexicon + Optional Offline Neural Pack)
+    // Calm Engine Status Bar
     Row(
       modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -197,14 +145,18 @@ fun TranslatorScreen(
       Box(
         modifier =
           Modifier.clip(CircleShape)
-            .background(FrostMint.copy(alpha = 0.16f))
-            .border(0.8.dp, FrostMint.copy(alpha = 0.45f), CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
+            .border(
+              0.75.dp,
+              MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+              CircleShape,
+            )
             .padding(horizontal = 12.dp, vertical = 6.dp)
       ) {
         Text(
-          text = "${stats.totalEntries} mots hors-ligne",
+          text = "${stats.totalEntries} mots · syn. & ant.",
           style = MaterialTheme.typography.labelSmall,
-          color = FrostMint,
+          color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
       }
 
@@ -213,8 +165,12 @@ fun TranslatorScreen(
           Box(
             modifier =
               Modifier.clip(CircleShape)
-                .background(ArcticCyan.copy(alpha = 0.16f))
-                .border(0.8.dp, ArcticCyan.copy(alpha = 0.45f), CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f))
+                .border(
+                  0.75.dp,
+                  MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
+                  CircleShape,
+                )
                 .padding(horizontal = 12.dp, vertical = 6.dp)
           ) {
             Row(
@@ -224,13 +180,13 @@ fun TranslatorScreen(
               Icon(
                 Icons.Rounded.CheckCircle,
                 contentDescription = null,
-                tint = ArcticCyan,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(14.dp),
               )
               Text(
                 text = "Phrases neuronales prêtes",
                 style = MaterialTheme.typography.labelSmall,
-                color = ArcticCyan,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
               )
             }
           }
@@ -239,8 +195,8 @@ fun TranslatorScreen(
           Box(
             modifier =
               Modifier.clip(CircleShape)
-                .background(glass.glassFillTop)
-                .border(0.8.dp, glass.borderMid, CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                 .padding(horizontal = 12.dp, vertical = 6.dp)
           ) {
             Row(
@@ -264,8 +220,12 @@ fun TranslatorScreen(
           Box(
             modifier =
               Modifier.clip(CircleShape)
-                .background(glass.glassFillTop)
-                .border(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .border(
+                  0.75.dp,
+                  MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                  CircleShape,
+                )
                 .clickable { onDownloadNeural() }
                 .testTag("download_neural_button")
                 .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -292,9 +252,10 @@ fun TranslatorScreen(
       }
     }
 
-    // Source Text Input Glass Card
+    // Unified Split Translator Pane
     LiquidGlassCard(
       elevated = true,
+      shape = RoundedCornerShape(28.dp),
       modifier = Modifier.fillMaxWidth(),
       contentPadding = PaddingValues(18.dp),
     ) {
@@ -312,7 +273,7 @@ fun TranslatorScreen(
             Text(
               text = uiState.direction.sourceLabel,
               style = MaterialTheme.typography.labelLarge,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              color = MaterialTheme.colorScheme.onSurface,
             )
           }
 
@@ -322,20 +283,20 @@ fun TranslatorScreen(
                 icon = Icons.AutoMirrored.Rounded.VolumeUp,
                 contentDescription = "Écouter le texte source",
                 onClick = { onSpeak(uiState.inputText, uiState.direction.sourceCode) },
-                size = 36.dp,
+                size = 34.dp,
               )
               GlassActionIconButton(
                 icon = Icons.Rounded.Close,
                 contentDescription = "Effacer",
                 onClick = { onInputChange("") },
-                size = 36.dp,
+                size = 34.dp,
                 modifier = Modifier.testTag("clear_translator_input"),
               )
             }
           }
         }
 
-        Box(modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().heightIn(min = 84.dp)) {
           if (uiState.inputText.isEmpty()) {
             Text(
               text = "Entrez un mot ou une phrase…",
@@ -364,105 +325,70 @@ fun TranslatorScreen(
           )
         }
 
-        if (uiState.inputText.isNotBlank()) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+          HorizontalDivider(color = glass.dividerHairline, thickness = 0.8.dp)
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Text(
-              text = "${uiState.inputText.length} caractères",
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            LiquidGlassPill(
-              selected = true,
-              onClick = {
-                focusManager.clearFocus()
-                onSaveHistory()
-              },
-              modifier = Modifier.testTag("save_history_button"),
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              modifier =
+                Modifier.clip(CircleShape)
+                  .background(
+                    if (glass.useMaterialYou) MaterialTheme.colorScheme.surfaceContainerHigh
+                    else glass.sheetSurface
+                  )
+                  .padding(horizontal = 8.dp, vertical = 2.dp),
             ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-              ) {
-                Icon(
-                  Icons.Rounded.History,
-                  contentDescription = null,
-                  modifier = Modifier.size(15.dp),
-                )
-                Text("Mémoriser", style = MaterialTheme.typography.labelSmall)
-              }
+              LangBadge(uiState.direction.targetCode)
+              Text(
+                text = uiState.direction.targetLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+              )
+            }
+
+            Box(
+              modifier =
+                Modifier.minimumInteractiveComponentSize()
+                  .size(40.dp)
+                  .clip(CircleShape)
+                  .background(MaterialTheme.colorScheme.secondaryContainer)
+                  .border(
+                    0.9.dp,
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                    CircleShape,
+                  )
+                  .clickable {
+                    swapRotationTarget += 180f
+                    onSwapLanguages()
+                  }
+                  .testTag("swap_languages_button"),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.SwapVert,
+                contentDescription = "Inverser les langues",
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = swapRotation },
+              )
             }
           }
         }
-      }
-    }
 
-    // Translation Output Card
-    AnimatedVisibility(
-      visible = uiState.inputText.isNotBlank(),
-      enter = fadeIn() + slideInVertically { it / 4 },
-      exit = fadeOut(),
-    ) {
-      val result = uiState.result
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LiquidGlassCard(
-          elevated = true,
-          modifier = Modifier.fillMaxWidth(),
-          contentPadding = PaddingValues(18.dp),
+        AnimatedVisibility(
+          visible = uiState.inputText.isNotBlank(),
+          enter = fadeIn() + expandVertically(),
+          exit = fadeOut() + shrinkVertically(),
         ) {
+          val result = uiState.result
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                LangBadge(uiState.direction.targetCode)
-                Text(
-                  text =
-                    when (result?.mode) {
-                      TranslationMode.DICTIONARY_EXACT -> "Dictionnaire exact"
-                      TranslationMode.NEURAL_OFFLINE -> "Traduction neuronale"
-                      TranslationMode.LEXICON_PHRASE -> "Traduction lexicale"
-                      null -> "Traduction…"
-                    },
-                  style = MaterialTheme.typography.labelMedium,
-                  color = MaterialTheme.colorScheme.primary,
-                )
-              }
-
-              if (result != null && result.translatedText.isNotBlank()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                  GlassActionIconButton(
-                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                    contentDescription = "Écouter la traduction",
-                    onClick = {
-                      onSpeak(result.translatedText, uiState.direction.targetCode)
-                    },
-                    tint = MaterialTheme.colorScheme.primary,
-                    size = 38.dp,
-                    modifier = Modifier.testTag("speak_translation_button"),
-                  )
-                  GlassActionIconButton(
-                    icon = Icons.Rounded.ContentCopy,
-                    contentDescription = "Copier la traduction",
-                    onClick = { onCopy(result.translatedText) },
-                    size = 38.dp,
-                    modifier = Modifier.testTag("copy_translation_button"),
-                  )
-                }
-              }
-            }
-
             if (uiState.isTranslating && result == null) {
               CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(22.dp),
                 strokeWidth = 2.dp,
                 color = MaterialTheme.colorScheme.primary,
               )
@@ -473,74 +399,136 @@ fun TranslatorScreen(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.testTag("translation_output_text"),
               )
+
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(
+                  text =
+                    when (result.mode) {
+                      TranslationMode.DICTIONARY_EXACT -> "Dictionnaire exact"
+                      TranslationMode.NEURAL_OFFLINE -> "Traduction neuronale"
+                      TranslationMode.LEXICON_PHRASE -> "Traduction lexicale"
+                    },
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  GlassActionIconButton(
+                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription = "Écouter la traduction",
+                    onClick = {
+                      onSpeak(result.translatedText, uiState.direction.targetCode)
+                    },
+                    tint = MaterialTheme.colorScheme.primary,
+                    size = 36.dp,
+                    modifier = Modifier.testTag("speak_translation_button"),
+                  )
+                  GlassActionIconButton(
+                    icon = Icons.Rounded.ContentCopy,
+                    contentDescription = "Copier la traduction",
+                    onClick = { onCopy(result.translatedText) },
+                    size = 36.dp,
+                    modifier = Modifier.testTag("copy_translation_button"),
+                  )
+                  LiquidGlassPill(
+                    selected = true,
+                    onClick = {
+                      focusManager.clearFocus()
+                      onSaveHistory()
+                    },
+                    modifier = Modifier.testTag("save_history_button"),
+                  ) {
+                    Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                      Icon(
+                        Icons.Rounded.History,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                      )
+                      Text("Mémoriser", style = MaterialTheme.typography.labelSmall)
+                    }
+                  }
+                }
+              }
             }
           }
         }
+      }
+    }
 
-        // Exact dictionary entries cards
-        if (result != null && result.exactEntries.isNotEmpty()) {
-          Text(
-            text = "FICHES DU DICTIONNAIRE",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp),
+    // Dictionary Entries & Word Breakdown
+    val result = uiState.result
+    if (uiState.inputText.isNotBlank() && result != null) {
+      if (result.exactEntries.isNotEmpty()) {
+        Text(
+          text = "FICHES DU DICTIONNAIRE & THÉSAURUS",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(start = 6.dp),
+        )
+        result.exactEntries.forEach { entry ->
+          DictionaryResultCard(
+            entry = entry,
+            isFavorite = favoriteKeys.contains(entry.favoriteKey),
+            onClick = { onOpenEntryDetail(entry) },
+            onSpeak = { onSpeak(entry.word, entry.lang) },
+            onToggleFavorite = { onToggleFavorite(entry) },
           )
-          result.exactEntries.forEach { entry ->
-            val isFav = favoriteKeys.contains(entry.favoriteKey)
-            DictionaryResultCard(
-              entry = entry,
-              isFavorite = isFav,
-              onClick = { onOpenEntryDetail(entry) },
-              onSpeak = { onSpeak(entry.word, entry.lang) },
-              onToggleFavorite = { onToggleFavorite(entry) },
-            )
-          }
         }
+      }
 
-        // Word-by-word interactive lexicon glosses for multi-word input
-        if (result != null && result.wordBreakdown.size > 1) {
-          LiquidGlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-          ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-              Text(
-                text = "MOT À MOT (TOUCHEZ UN MOT)",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-              )
-              FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                result.wordBreakdown.forEach { gloss ->
-                  val matched = gloss.entry
-                  Box(
-                    modifier =
-                      Modifier.clip(RoundedCornerShape(14.dp))
-                        .background(glass.glassElevatedTop)
-                        .border(0.8.dp, glass.borderMid, RoundedCornerShape(14.dp))
-                        .then(
-                          if (matched != null) {
-                            Modifier.clickable { onOpenEntryDetail(matched) }
-                          } else Modifier
-                        )
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                  ) {
-                    Column {
-                      Text(
-                        text = gloss.original,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+      if (result.wordBreakdown.size > 1) {
+        LiquidGlassCard(
+          modifier = Modifier.fillMaxWidth(),
+          contentPadding = PaddingValues(16.dp),
+        ) {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+              text = "MOT À MOT (TOUCHEZ UN MOT)",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.primary,
+            )
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              result.wordBreakdown.forEach { gloss ->
+                val matched = gloss.entry
+                Box(
+                  modifier =
+                    Modifier.clip(RoundedCornerShape(14.dp))
+                      .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                      .border(
+                        0.75.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        RoundedCornerShape(14.dp),
                       )
-                      Text(
-                        text = "→ ${gloss.translated}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color =
-                          if (matched != null) MaterialTheme.colorScheme.primary
-                          else MaterialTheme.colorScheme.onSurfaceVariant,
+                      .then(
+                        if (matched != null) {
+                          Modifier.clickable { onOpenEntryDetail(matched) }
+                        } else Modifier
                       )
-                    }
+                      .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                  Column {
+                    Text(
+                      text = gloss.original,
+                      style = MaterialTheme.typography.labelLarge,
+                      color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                      text = "→ ${gloss.translated}",
+                      style = MaterialTheme.typography.labelSmall,
+                      color =
+                        if (matched != null) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                   }
                 }
               }
@@ -556,7 +544,7 @@ fun TranslatorScreen(
         text = "SUGGESTIONS RAPIDES",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+        modifier = Modifier.padding(start = 6.dp, top = 2.dp),
       )
 
       FlowRow(
@@ -609,13 +597,13 @@ fun TranslatorScreen(
                 Icon(
                   Icons.Rounded.AutoAwesome,
                   contentDescription = null,
-                  tint = AmberGold,
+                  tint = MaterialTheme.colorScheme.tertiary,
                   modifier = Modifier.size(16.dp),
                 )
                 Text(
                   text = "MOT DU JOUR",
                   style = MaterialTheme.typography.labelSmall,
-                  color = AmberGold,
+                  color = MaterialTheme.colorScheme.tertiary,
                 )
               }
               Row(
@@ -654,14 +642,16 @@ fun TranslatorScreen(
                   icon = Icons.AutoMirrored.Rounded.VolumeUp,
                   contentDescription = "Écouter le mot du jour",
                   onClick = { onSpeak(wordOfDay.word, wordOfDay.lang) },
-                  size = 38.dp,
+                  size = 36.dp,
                 )
                 GlassActionIconButton(
                   icon = if (isFav) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                   contentDescription = "Enregistrer le mot du jour",
                   onClick = { onToggleFavorite(wordOfDay) },
-                  tint = if (isFav) AmberGold else MaterialTheme.colorScheme.onSurface,
-                  size = 38.dp,
+                  tint =
+                    if (isFav) MaterialTheme.colorScheme.tertiary
+                    else MaterialTheme.colorScheme.onSurface,
+                  size = 36.dp,
                 )
               }
             }
@@ -671,6 +661,16 @@ fun TranslatorScreen(
               style = MaterialTheme.typography.titleMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            if (wordOfDay.synonymList.isNotEmpty()) {
+              Text(
+                text = "Syn. : ${wordOfDay.synonymList.take(4).joinToString(" · ")}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (glass.isDark) SoftTagSageDark else SoftTagSage,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
           }
         }
       }
@@ -687,6 +687,10 @@ fun DictionaryResultCard(
   onToggleFavorite: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val glass = LocalGlassTokens.current
+  val synColor = if (glass.isDark) SoftTagSageDark else SoftTagSage
+  val antColor = if (glass.isDark) SoftTagCoralDark else SoftTagCoral
+
   LiquidGlassCard(
     onClick = onClick,
     modifier = modifier.fillMaxWidth(),
@@ -720,14 +724,16 @@ fun DictionaryResultCard(
             icon = Icons.AutoMirrored.Rounded.VolumeUp,
             contentDescription = "Écouter ${entry.word}",
             onClick = onSpeak,
-            size = 36.dp,
+            size = 34.dp,
           )
           GlassActionIconButton(
             icon = if (isFavorite) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
             contentDescription = "Favori",
             onClick = onToggleFavorite,
-            tint = if (isFavorite) AmberGold else MaterialTheme.colorScheme.onSurfaceVariant,
-            size = 36.dp,
+            tint =
+              if (isFavorite) MaterialTheme.colorScheme.tertiary
+              else MaterialTheme.colorScheme.onSurfaceVariant,
+            size = 34.dp,
           )
         }
       }
@@ -747,6 +753,26 @@ fun DictionaryResultCard(
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
       )
+
+      if (entry.synonymList.isNotEmpty()) {
+        Text(
+          text = "Syn. : ${entry.synonymList.take(4).joinToString(" · ")}",
+          style = MaterialTheme.typography.bodyMedium,
+          color = synColor,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+
+      if (entry.antonymList.isNotEmpty()) {
+        Text(
+          text = "Ant. : ${entry.antonymList.take(3).joinToString(" · ")}",
+          style = MaterialTheme.typography.bodyMedium,
+          color = antColor,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
 
       if (entry.exampleList.isNotEmpty()) {
         Text(

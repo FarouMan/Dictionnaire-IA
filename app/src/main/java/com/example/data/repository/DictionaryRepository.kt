@@ -9,6 +9,7 @@ import com.example.data.model.DictionaryStats
 import com.example.data.model.LanguageDirection
 import com.example.data.model.NeuralModelStatus
 import com.example.data.model.PosFilter
+import com.example.data.model.RichFilter
 import com.example.data.model.TranslationResult
 import com.example.data.translator.TranslatorEngine
 import kotlinx.coroutines.flow.Flow
@@ -29,13 +30,18 @@ class DictionaryRepository(
 
   suspend fun getWordOfDay(): DictionaryEntry? = lexicon.getWordOfDay()
 
+  suspend fun lookupExactOrStemmed(word: String, lang: String): List<DictionaryEntry> =
+    lexicon.lookupExactOrStemmed(word, lang)
+
   suspend fun searchDictionary(
     query: String,
     lang: String?,
     posFilter: PosFilter,
+    richFilter: RichFilter = RichFilter.ALL,
     limit: Int = 80,
     offset: Int = 0,
-  ): List<DictionaryEntry> = lexicon.searchDictionary(query, lang, posFilter, limit, offset)
+  ): List<DictionaryEntry> =
+    lexicon.searchDictionary(query, lang, posFilter, richFilter, limit, offset)
 
   suspend fun translate(text: String, direction: LanguageDirection): TranslationResult =
     translator.translate(text, direction)
@@ -58,6 +64,8 @@ class DictionaryRepository(
           phonetic = entry.phonetic,
           translations = entry.translations,
           examples = entry.examples,
+          synonyms = entry.synonyms,
+          antonyms = entry.antonyms,
         )
       )
     }

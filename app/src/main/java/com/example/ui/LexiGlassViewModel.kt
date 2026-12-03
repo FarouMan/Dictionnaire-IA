@@ -3,6 +3,7 @@ package com.example.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.local.AppPreferences
 import com.example.data.local.FavoriteWordEntity
 import com.example.data.local.HistoryEntity
 import com.example.data.model.DictLangFilter
@@ -11,6 +12,7 @@ import com.example.data.model.DictionaryStats
 import com.example.data.model.LanguageDirection
 import com.example.data.model.NeuralModelStatus
 import com.example.data.model.PosFilter
+import com.example.data.model.RichFilter
 import com.example.data.model.TranslationMode
 import com.example.data.model.TranslationResult
 import com.example.data.repository.DictionaryRepository
@@ -36,18 +38,25 @@ data class DictionaryUiState(
   val query: String = "",
   val langFilter: DictLangFilter = DictLangFilter.ALL,
   val posFilter: PosFilter = PosFilter.ALL,
+  val richFilter: RichFilter = RichFilter.ALL,
   val entries: List<DictionaryEntry> = emptyList(),
   val isLoading: Boolean = true,
   val hasMore: Boolean = true,
 )
 
-class LexiGlassViewModel(private val repository: DictionaryRepository) : ViewModel() {
+class LexiGlassViewModel(
+  private val repository: DictionaryRepository,
+  private val prefs: AppPreferences,
+) : ViewModel() {
 
   private val _selectedTab = MutableStateFlow(0)
   val selectedTab: StateFlow<Int> = _selectedTab.asStateFlow()
 
-  private val _isDarkTheme = MutableStateFlow(true)
+  private val _isDarkTheme = MutableStateFlow(prefs.isDarkTheme)
   val isDarkTheme: StateFlow<Boolean> = _isDarkTheme.asStateFlow()
+
+  private val _useMaterialYou = MutableStateFlow(prefs.useMaterialYou)
+  val useMaterialYou: StateFlow<Boolean> = _useMaterialYou.asStateFlow()
 
   private val _stats = MutableStateFlow(DictionaryStats())
   val stats: StateFlow<DictionaryStats> = _stats.asStateFlow()
@@ -55,8 +64,8 @@ class LexiGlassViewModel(private val repository: DictionaryRepository) : ViewMod
   private val _wordOfDay = MutableStateFlow<DictionaryEntry?>(null)
   val wordOfDay: StateFlow<DictionaryEntry?> = _wordOfDay.asStateFlow()
 
-  private val _selectedEntry = MutableStateFlow<DictionaryEntry?>(null)
-  val selectedEntry: StateFlow<DictionaryEntry?> = _selectedEntry.asStateFlow()
+  private val _detailStack = MutableStateFlow<List<DictionaryEntry>>(emptyList())
+  val detailStack: StateFlow<List<DictionaryEntry>> = _detailStack.asStateFlow()
 
   private val _translatorState = MutableStateFlow(TranslatorUiState())
   val translatorState: StateFlow<TranslatorUiState> = _translatorState.asStateFlow()
@@ -108,15 +117,41 @@ class LexiGlassViewModel(private val repository: DictionaryRepository) : ViewMod
   }
 
   fun toggleTheme() {
-    _isDarkTheme.update { !it }
+    val next = !_isDarkTheme.value
+    _isDarkTheme.value = next
+    prefs.isDarkTheme = next
+  }
+
+  fun toggleMaterialYou() {
+    val next = !_useMaterialYou.value
+    _useMaterialYou.value = next
+    prefs.useMaterialYou = next
   }
 
   fun openEntryDetail(entry: DictionaryEntry) {
-    _selectedEntry.value = entry
+    _detailStack.value = listOf(entry)
+  }
+
+  fun navigateToRelatedWord(word: String, lang: String) {
+    viewModelScope.launch {
+      val matches = repository.lookupExactOrStemmed(word, lang)
+      if (matches.isNotEmpty()) {
+        _detailStack.update { it + matches.first() }
+      } else {
+        // Fallback: jump to dictionary search for this word
+        _detailStack.value = emptyList()
+        _selectedTab.value = 1
+        onDictionaryQueryChanged(word)
+      }
+    }
+  }
+
+  fun popEntryDetail() {
+    _detailStack.update { stack -> if (stack.size > 1) stack.dropLast(1) else emptyList() }
   }
 
   fun closeEntryDetail() {
-    _selectedEntry.value = null
+    _detailStack.value = emptyList()
   }
 
   fun onTranslatorInputChanged(text: String) {
@@ -180,7 +215,7 @@ class LexiGlassViewModel(private val repository: DictionaryRepository) : ViewMod
 
   fun openInTranslator(entry: DictionaryEntry) {
     val dir = if (entry.lang == "fr") LanguageDirection.FR_TO_EN else LanguageDirection.EN_TO_FR
-    _selectedEntry.value = null
+    _detailStack.value = emptyList()
     _selectedTab.value = 0
     applyQuickPhrase(entry.word, dir)
   }
@@ -216,6 +251,11 @@ class LexiGlassViewModel(private val repository: DictionaryRepository) : ViewMod
     scheduleDictionaryReload()
   }
 
+  fun onDictionaryRichFilterChanged(filter: RichFilter) {
+    _dictionaryState.update { it.copy(richFilter = filter) }
+    scheduleDictionaryReload()
+  }
+
   private fun scheduleDictionaryReload() {
     searchJob?.cancel()
     searchJob =
@@ -240,6 +280,7 @@ class LexiGlassViewModel(private val repository: DictionaryRepository) : ViewMod
         query = st.query,
         lang = st.langFilter.code,
         posFilter = st.posFilter,
+        richFilter = st.richFilter,
         limit = pageSize,
         offset = currentDictOffset,
       )
@@ -278,10 +319,13 @@ class LexiGlassViewModel(private val repository: DictionaryRepository) : ViewMod
     repository.close()
   }
 
-  class Factory(private val repository: DictionaryRepository) : ViewModelProvider.Factory {
+  class Factory(
+    private val repository: DictionaryRepository,
+    private val prefs: AppPreferences,
+  ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-      return LexiGlassViewModel(repository) as T
+      return LexiGlassViewModel(repository, prefs) as T
     }
   }
 }

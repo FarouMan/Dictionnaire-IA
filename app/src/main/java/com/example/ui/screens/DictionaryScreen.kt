@@ -36,6 +36,7 @@ import com.example.data.model.DictLangFilter
 import com.example.data.model.DictionaryEntry
 import com.example.data.model.DictionaryStats
 import com.example.data.model.PosFilter
+import com.example.data.model.RichFilter
 import com.example.ui.DictionaryUiState
 import com.example.ui.components.GlassActionIconButton
 import com.example.ui.components.LiquidGlassCard
@@ -51,17 +52,19 @@ fun DictionaryScreen(
   onQueryChange: (String) -> Unit,
   onLangFilterChange: (DictLangFilter) -> Unit,
   onPosFilterChange: (PosFilter) -> Unit,
+  onRichFilterChange: (RichFilter) -> Unit,
   onLoadMore: () -> Unit,
   onSpeak: (String, String) -> Unit,
   onToggleFavorite: (DictionaryEntry) -> Unit,
   onOpenDetail: (DictionaryEntry) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val formattedTotal = NumberFormat.getIntegerInstance(Locale.FRANCE).format(stats.totalEntries)
+  val fmt = NumberFormat.getIntegerInstance(Locale.FRANCE)
+  val formattedTotal = fmt.format(stats.totalEntries)
 
   Column(
     modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     // Search Bar
     LiquidGlassCard(
@@ -113,7 +116,7 @@ fun DictionaryScreen(
       }
     }
 
-    // Language & POS Filter Chips
+    // Language & Thesaurus Filter Row
     Row(
       modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -135,8 +138,30 @@ fun DictionaryScreen(
           )
         }
       }
+
+      RichFilter.entries.forEach { rich ->
+        if (rich != RichFilter.ALL) {
+          val selected = uiState.richFilter == rich
+          LiquidGlassPill(
+            selected = selected,
+            onClick = {
+              onRichFilterChange(if (selected) RichFilter.ALL else rich)
+            },
+            modifier = Modifier.testTag("rich_filter_${rich.name.lowercase()}"),
+          ) {
+            Text(
+              text = rich.label,
+              style = MaterialTheme.typography.labelMedium,
+              color =
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      }
     }
 
+    // Part-of-Speech Filter Row
     Row(
       modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
       horizontalArrangement = Arrangement.spacedBy(8.dp),

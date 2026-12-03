@@ -55,32 +55,29 @@ fun HistoryScreen(
     modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    // Lexicon Stats Glass Summary
+    // Lexicon Stats Summary
     LiquidGlassCard(
       elevated = true,
       modifier = Modifier.fillMaxWidth(),
       contentPadding = PaddingValues(16.dp),
     ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-      ) {
-        StatMetric(
-          value = fmt.format(stats.totalEntries),
-          label = "Total mots",
-        )
-        StatMetric(
-          value = fmt.format(stats.frenchEntries),
-          label = "Français",
-        )
-        StatMetric(
-          value = fmt.format(stats.englishEntries),
-          label = "English",
-        )
-        StatMetric(
-          value = favoritesCount.toString(),
-          label = "Favoris",
-        )
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+          StatMetric(value = fmt.format(stats.totalEntries), label = "Total mots")
+          StatMetric(value = fmt.format(stats.frenchEntries), label = "Français")
+          StatMetric(value = fmt.format(stats.englishEntries), label = "English")
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+          StatMetric(value = fmt.format(stats.synonymEntries), label = "Avec synonymes")
+          StatMetric(value = fmt.format(stats.antonymEntries), label = "Avec antonymes")
+          StatMetric(value = favoritesCount.toString(), label = "Favoris")
+        }
       }
     }
 

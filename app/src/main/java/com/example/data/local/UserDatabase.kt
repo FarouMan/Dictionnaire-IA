@@ -23,6 +23,8 @@ data class FavoriteWordEntity(
   val phonetic: String,
   val translations: String,
   val examples: String,
+  val synonyms: String = "",
+  val antonyms: String = "",
   val addedAt: Long = System.currentTimeMillis(),
 ) {
   fun toDictionaryEntry(): DictionaryEntry =
@@ -34,6 +36,8 @@ data class FavoriteWordEntity(
       phonetic = phonetic,
       translations = translations,
       examples = examples,
+      synonyms = synonyms,
+      antonyms = antonyms,
     )
 }
 
@@ -80,7 +84,7 @@ interface UserDao {
 
 @Database(
   entities = [FavoriteWordEntity::class, HistoryEntity::class],
-  version = 1,
+  version = 2,
   exportSchema = false,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -98,6 +102,7 @@ abstract class UserDatabase : RoomDatabase() {
                 UserDatabase::class.java,
                 "lexiglass_user.db",
               )
+              .fallbackToDestructiveMigration(dropAllTables = true)
               .build()
               .also { INSTANCE = it }
         }

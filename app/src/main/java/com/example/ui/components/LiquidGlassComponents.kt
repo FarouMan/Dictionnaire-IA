@@ -1,17 +1,12 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +15,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
@@ -44,12 +44,16 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -58,9 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -68,118 +70,68 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.model.DictionaryEntry
-import com.example.ui.theme.AmberGold
-import com.example.ui.theme.ArcticCyan
-import com.example.ui.theme.AuroraViolet
-import com.example.ui.theme.FrostMint
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalGlassTokens
-import com.example.ui.theme.SapphireElectric
+import com.example.ui.theme.SoftTagAmber
+import com.example.ui.theme.SoftTagAmberDark
+import com.example.ui.theme.SoftTagBlue
+import com.example.ui.theme.SoftTagBlueDark
+import com.example.ui.theme.SoftTagCoral
+import com.example.ui.theme.SoftTagCoralDark
+import com.example.ui.theme.SoftTagPlum
+import com.example.ui.theme.SoftTagPlumDark
+import com.example.ui.theme.SoftTagSage
+import com.example.ui.theme.SoftTagSageDark
 
 @Composable
 fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
   val glass = LocalGlassTokens.current
-  val transition = rememberInfiniteTransition(label = "liquid_orbs")
-  val drift1 by
-    transition.animateFloat(
-      initialValue = 0f,
-      targetValue = 1f,
-      animationSpec =
-        infiniteRepeatable(
-          animation = tween(durationMillis = 11000, easing = FastOutSlowInEasing),
-          repeatMode = RepeatMode.Reverse,
-        ),
-      label = "orb1",
-    )
-  val drift2 by
-    transition.animateFloat(
-      initialValue = 0f,
-      targetValue = 1f,
-      animationSpec =
-        infiniteRepeatable(
-          animation = tween(durationMillis = 15000, easing = FastOutSlowInEasing),
-          repeatMode = RepeatMode.Reverse,
-        ),
-      label = "orb2",
-    )
 
-  Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-    Image(
-      painter = painterResource(id = R.drawable.img_liquid_glass_bg),
-      contentDescription = null,
-      contentScale = ContentScale.Crop,
-      modifier = Modifier.fillMaxSize().alpha(if (glass.isDark) 0.44f else 0.24f),
-    )
-
-    Canvas(modifier = Modifier.fillMaxSize()) {
-      val w = size.width
-      val h = size.height
-
-      val orb1Center = Offset(w * (0.2f + 0.25f * drift1), h * (0.14f + 0.08f * drift2))
-      drawCircle(
-        brush =
-          Brush.radialGradient(
-            colors =
-              listOf(
-                ArcticCyan.copy(alpha = if (glass.isDark) 0.34f else 0.28f),
-                Color.Transparent,
-              ),
-            center = orb1Center,
-            radius = w * 0.65f,
-          ),
-        center = orb1Center,
-        radius = w * 0.65f,
-      )
-
-      val orb2Center = Offset(w * (0.85f - 0.22f * drift2), h * (0.48f + 0.12f * drift1))
-      drawCircle(
-        brush =
-          Brush.radialGradient(
-            colors =
-              listOf(
-                AuroraViolet.copy(alpha = if (glass.isDark) 0.28f else 0.22f),
-                Color.Transparent,
-              ),
-            center = orb2Center,
-            radius = w * 0.6f,
-          ),
-        center = orb2Center,
-        radius = w * 0.6f,
-      )
-
-      val orb3Center = Offset(w * (0.3f + 0.35f * drift2), h * (0.86f - 0.1f * drift1))
-      drawCircle(
-        brush =
-          Brush.radialGradient(
-            colors =
-              listOf(
-                SapphireElectric.copy(alpha = if (glass.isDark) 0.30f else 0.20f),
-                Color.Transparent,
-              ),
-            center = orb3Center,
-            radius = w * 0.58f,
-          ),
-        center = orb3Center,
-        radius = w * 0.58f,
-      )
+  if (glass.useMaterialYou) {
+    // Clean, restful Material You solid canvas
+    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+  } else {
+    // Calm, low-glare soft mist backdrop (no harsh neon)
+    val base = MaterialTheme.colorScheme.background
+    val tintA = MaterialTheme.colorScheme.primary.copy(alpha = if (glass.isDark) 0.14f else 0.12f)
+    val tintB = MaterialTheme.colorScheme.secondary.copy(alpha = if (glass.isDark) 0.12f else 0.10f)
+    Box(modifier = modifier.fillMaxSize().background(base)) {
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        drawCircle(
+          brush =
+            Brush.radialGradient(
+              colors = listOf(tintA, Color.Transparent),
+              center = Offset(size.width * 0.2f, size.height * 0.18f),
+              radius = size.width * 0.7f,
+            ),
+          center = Offset(size.width * 0.2f, size.height * 0.18f),
+          radius = size.width * 0.7f,
+        )
+        drawCircle(
+          brush =
+            Brush.radialGradient(
+              colors = listOf(tintB, Color.Transparent),
+              center = Offset(size.width * 0.85f, size.height * 0.75f),
+              radius = size.width * 0.65f,
+            ),
+          center = Offset(size.width * 0.85f, size.height * 0.75f),
+          radius = size.width * 0.65f,
+        )
+      }
     }
-
-    Box(modifier = Modifier.fillMaxSize().background(glass.backdropOverlay))
   }
 }
 
 @Composable
 fun LiquidGlassCard(
   modifier: Modifier = Modifier,
-  shape: Shape = RoundedCornerShape(26.dp),
+  shape: Shape = RoundedCornerShape(24.dp),
   elevated: Boolean = false,
   onClick: (() -> Unit)? = null,
   contentPadding: PaddingValues = PaddingValues(18.dp),
@@ -190,63 +142,67 @@ fun LiquidGlassCard(
   val isPressed by interactionSource.collectIsPressedAsState()
   val scale by
     animateFloatAsState(
-      targetValue = if (isPressed && onClick != null) 0.982f else 1f,
+      targetValue = if (isPressed && onClick != null) 0.988f else 1f,
       animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-      label = "glass_press",
+      label = "card_press",
     )
 
-  val fillBrush =
-    Brush.verticalGradient(
-      colors =
-        if (elevated) listOf(glass.glassElevatedTop, glass.glassElevatedBottom)
-        else listOf(glass.glassFillTop, glass.glassFillBottom)
-    )
+  if (glass.useMaterialYou) {
+    val containerColor =
+      if (elevated) MaterialTheme.colorScheme.surfaceContainerHigh
+      else MaterialTheme.colorScheme.surfaceContainerLow
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
 
-  val borderBrush =
-    Brush.linearGradient(
-      colors = listOf(glass.borderHighlight, glass.borderMid, glass.borderShadow),
-      start = Offset.Zero,
-      end = Offset(700f, 700f),
-    )
-
-  val clickMod =
-    if (onClick != null) {
-      Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-    } else {
-      Modifier
+    Surface(
+      modifier =
+        modifier
+          .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+          }
+          .clip(shape)
+          .border(0.75.dp, borderColor, shape)
+          .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+      shape = shape,
+      color = containerColor,
+      tonalElevation = if (elevated) 3.dp else 1.dp,
+    ) {
+      Box(modifier = Modifier.padding(contentPadding), content = content)
     }
+  } else {
+    val bodyBrush =
+      Brush.verticalGradient(
+        colors =
+          if (elevated) listOf(glass.paneElevatedTop, glass.paneElevatedBottom)
+          else listOf(glass.paneTop, glass.paneBottom)
+      )
+    val rimBrush =
+      Brush.linearGradient(
+        colors = listOf(glass.rimBright, glass.rimSoft),
+        start = Offset.Zero,
+        end = Offset(700f, 700f),
+      )
 
-  Box(
-    modifier =
-      modifier
-        .graphicsLayer {
-          scaleX = scale
-          scaleY = scale
-        }
-        .shadow(
-          elevation = if (elevated) 18.dp else 10.dp,
-          shape = shape,
-          ambientColor = Color.Black.copy(alpha = 0.25f),
-          spotColor = ArcticCyan.copy(alpha = 0.25f),
-        )
-        .clip(shape)
-        .background(fillBrush)
-        .drawBehind {
-          // Top luminous liquid refraction sheen
-          drawRect(
-            brush =
-              Brush.verticalGradient(
-                colors = listOf(Color.White.copy(alpha = if (glass.isDark) 0.16f else 0.45f), Color.Transparent),
-                startY = 0f,
-                endY = size.height * 0.35f,
-              )
+    Box(
+      modifier =
+        modifier
+          .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+          }
+          .shadow(
+            elevation = if (elevated) 8.dp else 3.dp,
+            shape = shape,
+            ambientColor = Color.Black.copy(alpha = if (glass.isDark) 0.25f else 0.08f),
           )
-        }
-        .border(width = 1.15.dp, brush = borderBrush, shape = shape)
-        .then(clickMod)
-        .padding(contentPadding),
-    content = content,
-  )
+          .clip(shape)
+          .background(bodyBrush)
+          .border(width = 0.85.dp, brush = rimBrush, shape = shape)
+          .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+          .padding(contentPadding),
+      content = content,
+    )
+  }
 }
 
 @Composable
@@ -257,33 +213,66 @@ fun LiquidGlassPill(
   content: @Composable () -> Unit,
 ) {
   val glass = LocalGlassTokens.current
-  val bgColor by
-    animateColorAsState(
-      targetValue =
-        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = if (glass.isDark) 0.30f else 0.22f)
-        else glass.glassFillBottom,
-      animationSpec = tween(220),
-      label = "pill_bg",
-    )
-  val borderColor by
-    animateColorAsState(
-      targetValue = if (selected) MaterialTheme.colorScheme.primary else glass.borderMid,
-      animationSpec = tween(220),
-      label = "pill_border",
-    )
 
-  Box(
-    modifier =
-      modifier
-        .minimumInteractiveComponentSize()
-        .clip(CircleShape)
-        .background(bgColor)
-        .border(width = 1.dp, color = borderColor, shape = CircleShape)
-        .clickable(onClick = onClick)
-        .padding(horizontal = 14.dp, vertical = 8.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    content()
+  if (glass.useMaterialYou) {
+    val bg by
+      animateColorAsState(
+        targetValue =
+          if (selected) MaterialTheme.colorScheme.secondaryContainer
+          else MaterialTheme.colorScheme.surfaceContainerLow,
+        animationSpec = tween(200),
+        label = "m3_pill_bg",
+      )
+    val borderColor =
+      if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+      else MaterialTheme.colorScheme.outlineVariant
+
+    Box(
+      modifier =
+        modifier
+          .minimumInteractiveComponentSize()
+          .clip(CircleShape)
+          .background(bg)
+          .border(0.8.dp, borderColor, CircleShape)
+          .clickable(onClick = onClick)
+          .padding(horizontal = 14.dp, vertical = 8.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      content()
+    }
+  } else {
+    val fillTop by
+      animateColorAsState(
+        targetValue = if (selected) glass.lensFillTop else glass.paneTop,
+        animationSpec = tween(200),
+        label = "pill_top",
+      )
+    val fillBottom by
+      animateColorAsState(
+        targetValue = if (selected) glass.lensFillBottom else glass.paneBottom,
+        animationSpec = tween(200),
+        label = "pill_bottom",
+      )
+    val rimColor by
+      animateColorAsState(
+        targetValue = if (selected) glass.lensRim else glass.rimSoft,
+        animationSpec = tween(200),
+        label = "pill_rim",
+      )
+
+    Box(
+      modifier =
+        modifier
+          .minimumInteractiveComponentSize()
+          .clip(CircleShape)
+          .background(Brush.verticalGradient(listOf(fillTop, fillBottom)))
+          .border(width = if (selected) 1.dp else 0.75.dp, color = rimColor, shape = CircleShape)
+          .clickable(onClick = onClick)
+          .padding(horizontal = 14.dp, vertical = 8.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      content()
+    }
   }
 }
 
@@ -294,19 +283,31 @@ fun GlassActionIconButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   tint: Color = MaterialTheme.colorScheme.onSurface,
-  size: Dp = 44.dp,
+  size: Dp = 42.dp,
 ) {
   val glass = LocalGlassTokens.current
+  val bg =
+    if (glass.useMaterialYou) {
+      Brush.verticalGradient(
+        listOf(
+          MaterialTheme.colorScheme.surfaceContainerHigh,
+          MaterialTheme.colorScheme.surfaceContainer,
+        )
+      )
+    } else {
+      Brush.verticalGradient(listOf(glass.paneElevatedTop, glass.paneBottom))
+    }
+  val border =
+    if (glass.useMaterialYou) MaterialTheme.colorScheme.outlineVariant else glass.rimSoft
+
   Box(
     modifier =
       modifier
         .minimumInteractiveComponentSize()
         .size(size)
         .clip(CircleShape)
-        .background(
-          Brush.verticalGradient(listOf(glass.glassElevatedTop, glass.glassFillBottom))
-        )
-        .border(1.dp, glass.borderHighlight.copy(alpha = 0.55f), CircleShape)
+        .background(bg)
+        .border(0.8.dp, border, CircleShape)
         .clickable(onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
@@ -314,7 +315,7 @@ fun GlassActionIconButton(
       imageVector = icon,
       contentDescription = contentDescription,
       tint = tint,
-      modifier = Modifier.size(20.dp),
+      modifier = Modifier.size(19.dp),
     )
   }
 }
@@ -322,26 +323,27 @@ fun GlassActionIconButton(
 @Composable
 fun PosBadge(pos: String, modifier: Modifier = Modifier) {
   if (pos.isBlank()) return
-  val badgeColor =
+  val glass = LocalGlassTokens.current
+  val accent =
     when {
-      pos.startsWith("n") -> ArcticCyan
-      pos.startsWith("v") -> AuroraViolet
-      pos.startsWith("adj") -> FrostMint
-      pos.startsWith("adv") -> AmberGold
-      else -> SapphireElectric
+      pos.startsWith("n") -> if (glass.isDark) SoftTagBlueDark else SoftTagBlue
+      pos.startsWith("v") -> if (glass.isDark) SoftTagPlumDark else SoftTagPlum
+      pos.startsWith("adj") -> if (glass.isDark) SoftTagSageDark else SoftTagSage
+      pos.startsWith("adv") -> if (glass.isDark) SoftTagAmberDark else SoftTagAmber
+      else -> if (glass.isDark) SoftTagCoralDark else SoftTagCoral
     }
   Box(
     modifier =
       modifier
-        .clip(RoundedCornerShape(8.dp))
-        .background(badgeColor.copy(alpha = 0.18f))
-        .border(0.8.dp, badgeColor.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
-        .padding(horizontal = 8.dp, vertical = 3.dp)
+        .clip(CircleShape)
+        .background(accent.copy(alpha = 0.14f))
+        .border(0.7.dp, accent.copy(alpha = 0.42f), CircleShape)
+        .padding(horizontal = 8.dp, vertical = 2.dp)
   ) {
     Text(
       text = pos,
       style = MaterialTheme.typography.labelSmall,
-      color = badgeColor,
+      color = accent,
       fontWeight = FontWeight.SemiBold,
     )
   }
@@ -349,17 +351,28 @@ fun PosBadge(pos: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun LangBadge(lang: String, modifier: Modifier = Modifier) {
+  val glass = LocalGlassTokens.current
   val label = if (lang == "fr") "FR" else "EN"
-  val accent = if (lang == "fr") ArcticCyan else AuroraViolet
+  val accent =
+    if (lang == "fr") {
+      if (glass.isDark) SoftTagSageDark else SoftTagSage
+    } else {
+      if (glass.isDark) SoftTagBlueDark else SoftTagBlue
+    }
   Box(
     modifier =
       modifier
-        .clip(RoundedCornerShape(8.dp))
-        .background(accent.copy(alpha = 0.2f))
-        .border(0.8.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
-        .padding(horizontal = 7.dp, vertical = 2.dp)
+        .clip(CircleShape)
+        .background(accent.copy(alpha = 0.14f))
+        .border(0.7.dp, accent.copy(alpha = 0.42f), CircleShape)
+        .padding(horizontal = 8.dp, vertical = 2.dp)
   ) {
-    Text(text = label, style = MaterialTheme.typography.labelSmall, color = accent)
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = accent,
+      fontWeight = FontWeight.SemiBold,
+    )
   }
 }
 
@@ -379,6 +392,38 @@ fun FloatingGlassNavBar(
   modifier: Modifier = Modifier,
 ) {
   val glass = LocalGlassTokens.current
+
+  if (glass.useMaterialYou) {
+    NavigationBar(
+      modifier = modifier,
+      containerColor = MaterialTheme.colorScheme.surfaceContainer,
+      tonalElevation = 2.dp,
+    ) {
+      items.forEach { item ->
+        val selected = item.index == selectedIndex
+        NavigationBarItem(
+          selected = selected,
+          onClick = { onSelect(item.index) },
+          icon = {
+            Icon(
+              imageVector = if (selected) item.selectedIcon else item.icon,
+              contentDescription = item.label,
+            )
+          },
+          label = {
+            Text(
+              text = item.label,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          },
+          modifier = Modifier.testTag(item.testTag),
+        )
+      }
+    }
+    return
+  }
+
   Box(
     modifier =
       modifier
@@ -387,81 +432,85 @@ fun FloatingGlassNavBar(
         .padding(horizontal = 16.dp, vertical = 10.dp),
     contentAlignment = Alignment.Center,
   ) {
-    Row(
+    BoxWithConstraints(
       modifier =
         Modifier.fillMaxWidth()
+          .height(62.dp)
           .shadow(
-            elevation = 20.dp,
+            elevation = 12.dp,
             shape = CircleShape,
-            ambientColor = Color.Black.copy(alpha = 0.35f),
-            spotColor = ArcticCyan.copy(alpha = 0.3f),
+            ambientColor = Color.Black.copy(alpha = if (glass.isDark) 0.35f else 0.12f),
           )
           .clip(CircleShape)
-          .background(glass.navCapsuleBg)
+          .background(glass.dockFill)
           .border(
-            width = 1.2.dp,
-            brush =
-              Brush.linearGradient(
-                listOf(glass.borderHighlight, glass.borderMid, glass.borderShadow)
-              ),
+            width = 0.9.dp,
+            brush = Brush.linearGradient(listOf(glass.rimBright, glass.rimSoft)),
             shape = CircleShape,
           )
-          .padding(horizontal = 6.dp, vertical = 6.dp),
-      horizontalArrangement = Arrangement.SpaceEvenly,
-      verticalAlignment = Alignment.CenterVertically,
+          .padding(4.dp)
     ) {
-      items.forEach { item ->
-        val selected = item.index == selectedIndex
-        val pillBrush =
-          if (selected) {
-            Brush.horizontalGradient(listOf(glass.activePillStart, glass.activePillEnd))
-          } else {
-            Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
-          }
-        val contentTint by
-          animateColorAsState(
-            targetValue =
-              if (selected) MaterialTheme.colorScheme.primary
-              else MaterialTheme.colorScheme.onSurfaceVariant,
-            animationSpec = tween(200),
-            label = "nav_tint",
-          )
+      val itemWidth = maxWidth / items.size.coerceAtLeast(1)
+      val lensOffset by
+        animateDpAsState(
+          targetValue = itemWidth * selectedIndex,
+          animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+          label = "liquid_lens_slide",
+        )
 
-        Column(
-          modifier =
-            Modifier.weight(1f)
-              .minimumInteractiveComponentSize()
-              .clip(CircleShape)
-              .background(pillBrush)
-              .then(
-                if (selected) {
-                  Modifier.border(
-                    0.8.dp,
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                    CircleShape,
-                  )
-                } else Modifier
-              )
-              .clickable { onSelect(item.index) }
-              .testTag(item.testTag)
-              .padding(vertical = 8.dp, horizontal = 4.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.Center,
-        ) {
-          Icon(
-            imageVector = if (selected) item.selectedIcon else item.icon,
-            contentDescription = item.label,
-            tint = contentTint,
-            modifier = Modifier.size(21.dp),
-          )
-          Spacer(modifier = Modifier.height(2.dp))
-          Text(
-            text = item.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = contentTint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
+      Box(
+        modifier =
+          Modifier.offset(x = lensOffset)
+            .width(itemWidth)
+            .fillMaxHeight()
+            .clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(glass.lensFillTop, glass.lensFillBottom)))
+            .border(0.85.dp, glass.lensRim, CircleShape)
+      )
+
+      Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        items.forEach { item ->
+          val selected = item.index == selectedIndex
+          val tint by
+            animateColorAsState(
+              targetValue =
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+              animationSpec = tween(180),
+              label = "dock_tint",
+            )
+
+          Column(
+            modifier =
+              Modifier.weight(1f)
+                .fillMaxHeight()
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .clickable(
+                  interactionSource = remember { MutableInteractionSource() },
+                  indication = null,
+                  onClick = { onSelect(item.index) },
+                )
+                .testTag(item.testTag),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+          ) {
+            Icon(
+              imageVector = if (selected) item.selectedIcon else item.icon,
+              contentDescription = item.label,
+              tint = tint,
+              modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+              text = item.label,
+              style = MaterialTheme.typography.labelSmall,
+              color = tint,
+              fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
         }
       }
     }
@@ -477,12 +526,9 @@ fun GlassNavRail(
 ) {
   val glass = LocalGlassTokens.current
   NavigationRail(
-    modifier =
-      modifier
-        .fillMaxHeight()
-        .background(glass.navCapsuleBg)
-        .border(1.dp, glass.borderMid, RoundedCornerShape(0.dp)),
-    containerColor = Color.Transparent,
+    modifier = modifier.fillMaxHeight(),
+    containerColor =
+      if (glass.useMaterialYou) MaterialTheme.colorScheme.surfaceContainer else glass.dockFill,
   ) {
     Spacer(modifier = Modifier.height(24.dp))
     items.forEach { item ->
@@ -503,34 +549,40 @@ fun GlassNavRail(
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun WordDetailBottomSheet(
   entry: DictionaryEntry,
   isFavorite: Boolean,
+  canGoBack: Boolean,
+  onGoBack: () -> Unit,
   onDismiss: () -> Unit,
   onToggleFavorite: () -> Unit,
   onSpeak: (String, String) -> Unit,
   onCopy: (String) -> Unit,
   onTranslateWord: (DictionaryEntry) -> Unit,
+  onSelectRelatedWord: (String, String) -> Unit,
 ) {
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val glass = LocalGlassTokens.current
+  val synAccent = if (glass.isDark) SoftTagSageDark else SoftTagSage
+  val antAccent = if (glass.isDark) SoftTagCoralDark else SoftTagCoral
 
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = sheetState,
     containerColor =
-      if (glass.isDark) Color(0xF20B192E) else Color(0xF5F0F9FF),
+      if (glass.useMaterialYou) MaterialTheme.colorScheme.surfaceContainerLow
+      else glass.sheetSurface,
     contentColor = MaterialTheme.colorScheme.onSurface,
-    shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
   ) {
     Column(
       modifier =
         Modifier.fillMaxWidth()
           .verticalScroll(rememberScrollState())
-          .padding(horizontal = 22.dp)
-          .padding(bottom = 32.dp),
+          .padding(horizontal = 20.dp)
+          .padding(bottom = 28.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Row(
@@ -542,6 +594,14 @@ fun WordDetailBottomSheet(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          if (canGoBack) {
+            GlassActionIconButton(
+              icon = Icons.AutoMirrored.Rounded.ArrowBack,
+              contentDescription = "Mot précédent",
+              onClick = onGoBack,
+              size = 34.dp,
+            )
+          }
           LangBadge(entry.lang)
           PosBadge(entry.pos)
           Text(
@@ -550,9 +610,12 @@ fun WordDetailBottomSheet(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
-        IconButton(onClick = onDismiss) {
-          Icon(Icons.Rounded.Close, contentDescription = "Fermer")
-        }
+        GlassActionIconButton(
+          icon = Icons.Rounded.Close,
+          contentDescription = "Fermer",
+          onClick = onDismiss,
+          size = 34.dp,
+        )
       }
 
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -564,9 +627,7 @@ fun WordDetailBottomSheet(
         if (entry.phonetic.isNotBlank()) {
           Text(
             text = entry.phonetic,
-            style = MaterialTheme.typography.titleMedium.copy(
-              fontFamily = com.example.ui.theme.JetBrainsMonoFontFamily
-            ),
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMonoFontFamily),
             color = MaterialTheme.colorScheme.primary,
           )
         }
@@ -605,7 +666,9 @@ fun WordDetailBottomSheet(
               if (isFavorite) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
               contentDescription = "Favori",
               modifier = Modifier.size(18.dp),
-              tint = if (isFavorite) AmberGold else MaterialTheme.colorScheme.onSurface,
+              tint =
+                if (isFavorite) MaterialTheme.colorScheme.tertiary
+                else MaterialTheme.colorScheme.onSurface,
             )
             Text(
               if (isFavorite) "Enregistré" else "Favori",
@@ -621,6 +684,7 @@ fun WordDetailBottomSheet(
         )
       }
 
+      // Translations Section
       LiquidGlassCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(
@@ -629,6 +693,9 @@ fun WordDetailBottomSheet(
             color = MaterialTheme.colorScheme.primary,
           )
           entry.translationList.forEachIndexed { idx, trans ->
+            if (idx > 0) {
+              HorizontalDivider(color = glass.dividerHairline, thickness = 0.6.dp)
+            }
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,
@@ -667,6 +734,75 @@ fun WordDetailBottomSheet(
         }
       }
 
+      // Synonyms Section (Interactive chips!)
+      if (entry.synonymList.isNotEmpty()) {
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+              text = "SYNONYMES (${entry.synonymList.size})",
+              style = MaterialTheme.typography.labelSmall,
+              color = synAccent,
+            )
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              entry.synonymList.forEach { syn ->
+                Box(
+                  modifier =
+                    Modifier.clip(CircleShape)
+                      .background(synAccent.copy(alpha = 0.13f))
+                      .border(0.75.dp, synAccent.copy(alpha = 0.40f), CircleShape)
+                      .clickable { onSelectRelatedWord(syn, entry.lang) }
+                      .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                  Text(
+                    text = syn,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Antonyms Section (Interactive chips!)
+      if (entry.antonymList.isNotEmpty()) {
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+              text = "ANTONYMES (${entry.antonymList.size})",
+              style = MaterialTheme.typography.labelSmall,
+              color = antAccent,
+            )
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              entry.antonymList.forEach { ant ->
+                Box(
+                  modifier =
+                    Modifier.clip(CircleShape)
+                      .background(antAccent.copy(alpha = 0.13f))
+                      .border(0.75.dp, antAccent.copy(alpha = 0.40f), CircleShape)
+                      .clickable { onSelectRelatedWord(ant, entry.lang) }
+                      .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                  Text(
+                    text = ant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Examples Section
       if (entry.exampleList.isNotEmpty()) {
         LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
           Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
