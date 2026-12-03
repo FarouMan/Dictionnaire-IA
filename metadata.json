@@ -1,0 +1,6 @@
+{
+  "name": "LexiGlass",
+  "description": "Traducteur et dictionnaire français-anglais de plus de 33 000 mots avec interface moderne Liquid Glass.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

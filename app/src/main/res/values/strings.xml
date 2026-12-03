@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">LexiGlass</string>
+    <string name="app_subtitle">Dictionnaire &amp; Traducteur FR ⇄ EN</string>
+    <string name="nav_translator">Traducteur</string>
+    <string name="nav_dictionary">Dictionnaire</string>
+    <string name="nav_favorites">Favoris</string>
+    <string name="nav_history">Historique</string>
+    <string name="lang_french">Français</string>
+    <string name="lang_english">English</string>
+    <string name="swap_languages">Inverser les langues</string>
+    <string name="translate_hint">Entrez un mot ou une phrase…</string>
+    <string name="search_dict_hint">Rechercher parmi 33 000+ mots…</string>
+    <string name="speak_text">Écouter la prononciation</string>
+    <string name="copy_text">Copier</string>
+    <string name="copied_toast">Copié dans le presse-papiers</string>
+    <string name="clear_text">Effacer</string>
+    <string name="add_favorite">Ajouter aux favoris</string>
+    <string name="remove_favorite">Retirer des favoris</string>
+    <string name="word_of_day">Mot du jour</string>
+    <string name="no_favorites_title">Aucun favori enregistré</string>
+    <string name="no_favorites_desc">Appuyez sur l\'étoile d\'un mot pour le réviser en cartes mémoires.</string>
+    <string name="no_history_title">Historique vide</string>
+    <string name="no_history_desc">Vos recherches et traductions récentes apparaîtront ici.</string>
+    <string name="flashcards_mode">Mode Révision</string>
+</resources>
